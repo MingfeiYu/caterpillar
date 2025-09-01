@@ -1,0 +1,27 @@
+module top( x0 , x1 , x2 , x3 , y0 , y1 , y2 , y3 , y4 , y5 , y6 , y7 , y8 , y9 , y10 );
+  input x0 , x1 , x2 , x3 ;
+  output y0 , y1 , y2 , y3 , y4 , y5 , y6 , y7 , y8 , y9 , y10 ;
+  wire n5 , n6 , n7 , n8 , n9 , n10 , n11 , n12 , n13 , n14 , n15 ;
+  assign n5 = x0 & x1 ;
+  assign n6 = x0 & x2 ;
+  assign n7 = x0 & x3 ;
+  assign n8 = x1 & x2 ;
+  assign n9 = x1 & x3 ;
+  assign n10 = x2 & x3 ;
+  assign n11 = x1 & n7 ;
+  assign n12 = x0 & n8 ;
+  assign n13 = x2 & n7 ;
+  assign n14 = x3 & n8 ;
+  assign n15 = n7 & n8 ;
+  assign y0 = n5 ;
+  assign y1 = n6 ;
+  assign y2 = n7 ;
+  assign y3 = n8 ;
+  assign y4 = n9 ;
+  assign y5 = n10 ;
+  assign y6 = n11 ;
+  assign y7 = n12 ;
+  assign y8 = n13 ;
+  assign y9 = n14 ;
+  assign y10 = n15 ;
+endmodule

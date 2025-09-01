@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <mockturtle/utils/progress_bar.hpp>
+#include <mockturtle/views/depth_view.hpp>
 #include <caterpillar/synthesis/strategies/action.hpp>
 #include <caterpillar/solvers/z3_solver.hpp>
 #include <type_traits>
@@ -123,6 +124,87 @@ inline Steps<Ntk> pebble (Ntk ntk, pebbling_mapping_strategy_params const& ps = 
     return steps;
   }
 
+}
+
+template<typename Ntk>
+Steps<Ntk> pebble_lookup( Ntk const& ntk, pebbling_mapping_strategy_params const& ps = {} )
+{
+  Steps<Ntk> steps;
+  uint32_t pebble_limit = ps.pebble_limit ? ps.pebble_limit : ntk.num_gates();
+  mockturtle::progress_bar bar( pebble_limit, "|{0}| number of exploitable pebbles = {1}", ps.progress );
+
+  if ( !ps.decrement_pebbles_on_success )
+  {
+    /* find the minimum number of pebbles without constraints on the resulting number of steps */
+    for ( uint32_t num_pebbles{ 3u }; num_pebbles <= pebble_limit; ++num_pebbles )
+    {
+      bar( num_pebbles, num_pebbles );
+      auto start = high_resolution_clock::now();
+
+      for ( uint32_t num_steps{ mockturtle::depth_view<Ntk>{ ntk }.depth() * 2 }; num_steps <= ps.max_steps; ++num_steps )
+      {
+        bsat_pebble_solver_lookup solver( ntk, num_pebbles, ps.conflict_limit, ps.solver_timeout );
+        solver.init( num_steps );
+        solver.base_constraints( num_steps );
+        solver.all_reached_constraint();
+        auto result = solver.solve();
+
+        if ( result == solver.sat() )
+        {
+          fmt::print( "\n[i] Found a valid solution!\n" );
+          solver.save_model();
+          steps = solver.extract_result();
+          return steps;
+        }
+
+        else
+        {
+          if ( duration_cast<seconds>( high_resolution_clock::now() - start ).count() > ps.search_timeout )
+          {
+            fmt::print( "\n[i] Met search time upper bound...\n" );
+            break;
+          }
+        }
+      }
+    }
+  }
+  else
+  {
+    /* given a fixed number of steps, find the minimum number of pebbles required */
+    // uint32_t num_steps = mockturtle::depth_view<Ntk>{ ntk }.depth() * 2;
+    for ( uint32_t num_steps = mockturtle::depth_view<Ntk>{ ntk }.depth() * 2; num_steps <= ps.max_steps; ++num_steps )
+    {
+      for ( uint32_t num_pebbles{ 3u }; num_pebbles <= pebble_limit; ++num_pebbles )
+      {
+        bar( num_pebbles, num_pebbles );
+        auto start = high_resolution_clock::now();
+        bsat_pebble_solver_lookup solver( ntk, num_pebbles, ps.conflict_limit, ps.solver_timeout );
+        solver.init( num_steps );
+        solver.base_constraints( num_steps );
+        solver.all_reached_constraint();
+        auto result = solver.solve();
+
+        if ( result == solver.sat() )
+        {
+          fmt::print( "\n[i] Found a valid solution!\n" );
+          solver.save_model();
+          steps = solver.extract_result();
+          return steps;
+        }
+
+        else
+        {
+          if ( duration_cast<seconds>( high_resolution_clock::now() - start ).count() > ps.search_timeout )
+          {
+            fmt::print( "\n[i] Met search time upper bound...\n" );
+            break;
+          }
+        }
+      }
+    }
+  }
+  fmt::print( "\n[e] No solution found. Something went wrong...\n" );
+  return steps;
 }
 
 }//caterpillar
